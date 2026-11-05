@@ -1,3 +1,5 @@
+- Refactor: Migrates curricularYear field from RegistrationDataByExecutionYearExtendedInformation to domain entity and syncs setters [#qubIT-Fenix-9854]
+
 5.1.6 (21-12-2026)
 - Improvement: Remove Atomic annotation from GradingTableSettings#getInstance to improve performance in multiple accesses in read transaction [#qubIT-Fenix-9414]
 - Refactor: Add method to retrieve the TreasuryEvent#remainingAmountToPayInDue of tuition in RegistrationHistoryReport [#ISCTE-FENIXEDU-1647]
