@@ -98,7 +98,7 @@ public class RegistrationServicesTest {
 //        credits.setStudentCurricularPlan(studentCurricularPlan);
 //        credits.setExecutionPeriod(executionInterval);
 //
-//        EnrolmentWrapper.create(credits, enrolment);
+//        CreditsSource.create(credits, enrolment);
 //
 //        return credits;
 //    }
