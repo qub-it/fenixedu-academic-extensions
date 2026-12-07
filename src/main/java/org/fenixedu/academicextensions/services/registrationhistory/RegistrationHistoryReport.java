@@ -849,6 +849,12 @@ public class RegistrationHistoryReport implements Comparable<RegistrationHistory
         return year == null ? null : year.getQualifiedName();
     }
 
+    public String getLastActiveRegistrationDataExecutionYear() {
+        final Registration registration = getRegistration();
+        return registration == null ? null : registration.findActiveRegistrationExecutionYears()
+                .max(ExecutionYear.COMPARATOR_BY_BEGIN_DATE).map(ExecutionYear::getQualifiedName).orElse(null);
+    }
+
     public String getRegistrationObservations() {
         final Registration registration = getRegistration();
         return registration == null ? null : registration.getRegistrationObservationsSet().stream()
@@ -1406,6 +1412,7 @@ public class RegistrationHistoryReport implements Comparable<RegistrationHistory
         getHasEnrolmentsWithoutShifts(); //no internal cache
         getLastEnrolmentUpdateDateTime(); //no internal cache
         getLastEnrolmentExecutionYear(); //no internal cache
+        getLastActiveRegistrationDataExecutionYear(); //no internal cache
         getAverage(); //no internal cache
         getConclusionReports();
         getNumberOfTuitionInstallments(); //no internal cache
