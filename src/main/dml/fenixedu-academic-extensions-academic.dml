@@ -88,11 +88,11 @@ class evaluation.season.EvaluationSeasonInformation {
 
 relation EvaluationSeasonInformationRelation {
     evaluation.season.EvaluationSeasonInformation playsRole information {
-        multiplicity 1..1;
+        multiplicity 0..1;
     }
 
     .org.fenixedu.academic.domain.EvaluationSeason playsRole season {
-        multiplicity 1..1;
+        multiplicity 0..1;
     }
 }
 
