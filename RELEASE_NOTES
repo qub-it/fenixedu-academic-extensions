@@ -1,3 +1,5 @@
+- Refactor: Replace EnrolmentWrapper references with CreditsSource [#qubIT-Fenix-9898]
+
 5.1.5 (14-12-2026)
 - Refactor: Remove EvaluationSeasonInformation entity and replace deprecated references [#qubIT-Fenix-5018]
 
