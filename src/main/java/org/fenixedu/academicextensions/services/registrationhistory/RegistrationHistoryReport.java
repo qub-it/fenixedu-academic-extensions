@@ -1144,6 +1144,11 @@ public class RegistrationHistoryReport implements Comparable<RegistrationHistory
         return treasuryEvent == null ? BigDecimal.ZERO : treasuryEvent.getRemainingAmountToPay();
     }
 
+    public BigDecimal getRemainingAmountToPayInDue() {
+        final AcademicTreasuryEvent treasuryEvent = getTreasuryEventOfTuitionForRegistration();
+        return treasuryEvent == null ? BigDecimal.ZERO : treasuryEvent.getRemainingAmountToPayInDue();
+    }
+
     public Long getNumberOfTuitionInstallments() {
         final AcademicTreasuryEvent treasuryEvent = getTreasuryEventOfTuitionForRegistration();
         if (treasuryEvent == null) {

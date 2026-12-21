@@ -2,6 +2,7 @@ package org.fenixedu.academic.domain.student.gradingTable;
 
 import java.util.Set;
 
+import org.checkerframework.checker.nullness.qual.NonNull;
 import org.fenixedu.academic.domain.degree.DegreeType;
 import org.fenixedu.academic.domain.exceptions.AcademicExtensionsDomainException;
 import org.fenixedu.bennu.core.domain.Bennu;
@@ -52,13 +53,19 @@ public class GradingTableSettings extends GradingTableSettings_Base {
         }
     }
 
-    @Atomic
     public static GradingTableSettings getInstance() {
         GradingTableSettings settings = Bennu.getInstance().getGradingTableSettings();
+
         if (settings == null) {
-            settings = new GradingTableSettings(DEFAULT_MIN_SAMPLE_SIZE, DEFAULT_MIN_PAST_YEARS, DEFAULT_MAX_PAST_YEARS);
+            settings = create();
         }
+
         return settings;
+    }
+
+    @Atomic
+    private static GradingTableSettings create() {
+        return new GradingTableSettings(DEFAULT_MIN_SAMPLE_SIZE, DEFAULT_MIN_PAST_YEARS, DEFAULT_MAX_PAST_YEARS);
     }
 
     public static int getMinimumSampleSize() {
