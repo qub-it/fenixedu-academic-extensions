@@ -1,6 +1,5 @@
 - Refactor: Replaces deprecated RegistrationDataServices references [#qubIT-Fenix-9864]
 - Refactor: Deletes deprecated RegistrationDataByExecutionYearExtendedInformation entity [#qubIT-Fenix-9854]
-- Refactor: Migrates curricularYear field from RegistrationDataByExecutionYearExtendedInformation to domain entity and syncs setters [#qubIT-Fenix-9854]
 
 5.1.8 (30-12-2026)
 - Refactor: Adapts curricularYear migration to be processed in batches [#qubIT-Fenix-9854]

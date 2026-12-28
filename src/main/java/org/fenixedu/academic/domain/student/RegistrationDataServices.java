@@ -2,9 +2,8 @@ package org.fenixedu.academic.domain.student;
 
 import org.fenixedu.academic.domain.ExecutionYear;
 import org.fenixedu.academic.domain.exceptions.DomainException;
-import org.fenixedu.academic.domain.student.curriculum.CurriculumConfigurationInitializer.CurricularYearResult;
-import org.fenixedu.academicextensions.util.AcademicExtensionsUtil;
 
+@Deprecated(forRemoval = true)
 public class RegistrationDataServices {
 
     static public void delete(final RegistrationDataByExecutionYear input) {
@@ -17,28 +16,7 @@ public class RegistrationDataServices {
     }
 
     static public void setCurricularYear(final RegistrationDataByExecutionYear data, final Integer update) {
-        final Integer overriden = data.getCurricularYear();
-        if ((overriden == null && update != null) || (overriden != null && !overriden.equals(update))) {
-
-            final Registration registration = data.getRegistration();
-            final CurricularYearResult current = RegistrationServices.getCurricularYear(registration, data.getExecutionYear());
-
-            final RegistrationObservations observation = new RegistrationObservations(registration);
-
-            String value;
-            if (update == null) {
-                value = AcademicExtensionsUtil.bundle("label.curricularYear.overriden.observation.removed");
-            } else {
-                value = AcademicExtensionsUtil.bundle("label.curricularYear.overriden.observation.updated", update.toString(),
-                        String.valueOf(current.getResult()), current.getJustificationPresentation());
-            }
-            value = value + " " + AcademicExtensionsUtil.bundle("label.curricularYear.overriden.observation.suffix",
-                    String.valueOf(current.getResult()), current.getJustificationPresentation());
-            observation.setValue(value);
-
-            data.setCurricularYear(update);
-            RegistrationServices.invalidateCaches(registration, data.getExecutionYear());
-        }
+        RegistrationServices.setCurricularYear(data, update);
     }
 
     static public Integer getOverridenCurricularYear(Registration registration, ExecutionYear executionYear) {
