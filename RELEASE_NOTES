@@ -1,3 +1,4 @@
+5.1.7 (29-12-2026)
 - Refactor: Migrates curricularYear field from RegistrationDataByExecutionYearExtendedInformation to domain entity and syncs setters [#qubIT-Fenix-9854]
 
 5.1.6 (21-12-2026)
