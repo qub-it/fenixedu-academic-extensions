@@ -1,3 +1,4 @@
+5.1.8 (30-12-2026)
 - Refactor: Adapts curricularYear migration to be processed in batches [#qubIT-Fenix-9854]
 
 5.1.7 (29-12-2026)
