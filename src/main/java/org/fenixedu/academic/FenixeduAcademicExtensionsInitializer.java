@@ -71,6 +71,10 @@ public class FenixeduAcademicExtensionsInitializer implements ServletContextList
     private static final int CURRICULAR_YEAR_MIGRATION_BATCH_SIZE = 1000;
 
     @Override
+    public void contextDestroyed(final ServletContextEvent event) {
+    }
+
+    @Override
     public void contextInitialized(final ServletContextEvent event) {
         initialize(event);
         migrateCurricularYearToRegistrationDataByExecutionYear();
@@ -295,8 +299,9 @@ public class FenixeduAcademicExtensionsInitializer implements ServletContextList
             logger.info("Curricular-year migration completed in {}.", formatElapsedTime(migrationStartedAt));
             logger.info("---------------------------------------");
         } catch (final RuntimeException e) {
-            logger.error("Curricular-year migration failed after {}. Remaining records will be retried on a later startup.",
+            logger.error("Curricular-year migration failed after {}. Remaining records will be retried on the next startup.",
                     formatElapsedTime(migrationStartedAt), e);
+            throw e;
         }
     }
 
