@@ -1,7 +1,9 @@
 package org.fenixedu.academic;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.lang.StringUtils;
 import org.fenixedu.academic.domain.Attends;
@@ -66,13 +68,25 @@ public class FenixeduAcademicExtensionsInitializer implements ServletContextList
 
     private static final Logger logger = LoggerFactory.getLogger(FenixeduAcademicExtensionsInitializer.class);
 
+    private static final int CURRICULAR_YEAR_MIGRATION_BATCH_SIZE = 1000;
+    private volatile Thread curricularYearMigrationThread;
+
     @Override
     public void contextDestroyed(final ServletContextEvent event) {
+        final Thread migrationThread = curricularYearMigrationThread;
+        if (migrationThread != null) {
+            migrationThread.interrupt();
+        }
+    }
+
+    @Override
+    public void contextInitialized(final ServletContextEvent event) {
+        initialize(event);
+        startCurricularYearMigration();
     }
 
     @Atomic(mode = TxMode.SPECULATIVE_READ)
-    @Override
-    public void contextInitialized(final ServletContextEvent event) {
+    private void initialize(final ServletContextEvent event) {
 
         CurriculumLineServices.initialize();
         RegistrationServices.initialize();
@@ -85,7 +99,6 @@ public class FenixeduAcademicExtensionsInitializer implements ServletContextList
 
         RegistrationExtendedInformation.setupDeleteListener();
         RegistrationDataByExecutionYearExtendedInformation.setupDeleteListener();
-        migrateCurricularYearToRegistrationDataByExecutionYear();
         EctsAndWeightProviders.init();
 
         setupListenersForStudentSchedule();
@@ -124,6 +137,18 @@ public class FenixeduAcademicExtensionsInitializer implements ServletContextList
         UnavailableForEnrolmentRule.initializeDomainListenersAndExtensions();
 
         MergeExecutionCourses.registerMergeHandler(FenixeduAcademicExtensionsInitializer::mergeExecutionCoursesMarksheets);
+    }
+
+    private synchronized void startCurricularYearMigration() {
+        if (curricularYearMigrationThread != null && curricularYearMigrationThread.isAlive()) {
+            logger.info("Curricular year migration is already running.");
+            return;
+        }
+
+        curricularYearMigrationThread =
+                new Thread(this::migrateCurricularYearToRegistrationDataByExecutionYear, "curricular-year-migration");
+        curricularYearMigrationThread.setDaemon(true);
+        curricularYearMigrationThread.start();
     }
 
     private void setupListenersForStudentSchedule() {
@@ -253,38 +278,98 @@ public class FenixeduAcademicExtensionsInitializer implements ServletContextList
         from.getCompetenceCourseMarkSheetSet().clear();
     }
 
-    @Atomic(mode = TxMode.WRITE)
     private void migrateCurricularYearToRegistrationDataByExecutionYear() {
+        final long migrationStartedAt = System.nanoTime();
         logger.info("---------------------------------------");
         logger.info(
                 "Migrating RegistrationDataByExecutionYearExtendedInformation 'curricularYear' field to RegistrationDataByExecutionYear");
 
-        Set<RegistrationDataByExecutionYearExtendedInformation> entries =
+        try {
+            final List<String> entryExternalIds = getRegistrationDataByExecutionYearExtendedInformationExternalIds();
+            final int totalEntries = entryExternalIds.size();
+            int processedEntries = 0;
+            int migratedEntries = 0;
+            int alreadyMigratedEntries = 0;
+            int nullEntries = 0;
+            int deletedEntries = 0;
+
+            for (int start = 0; start < totalEntries; start += CURRICULAR_YEAR_MIGRATION_BATCH_SIZE) {
+                if (Thread.currentThread().isInterrupted()) {
+                    logger.warn("Curricular-year migration interrupted after processing {}/{} records in {}.", processedEntries,
+                            totalEntries, formatElapsedTime(migrationStartedAt));
+                    return;
+                }
+
+                final int end = Math.min(start + CURRICULAR_YEAR_MIGRATION_BATCH_SIZE, totalEntries);
+                final int[] batchResult = migrateCurricularYearBatch(entryExternalIds.subList(start, end));
+
+                processedEntries += end - start;
+                migratedEntries += batchResult[0];
+                alreadyMigratedEntries += batchResult[1];
+                nullEntries += batchResult[2];
+                deletedEntries += batchResult[3];
+
+                logger.info("Curricular-year migration progress: {}/{} records processed ({} migrated, {} already populated, "
+                                + "{} without a legacy value, {} deleted during migration); {} elapsed since start.", processedEntries,
+                        totalEntries, migratedEntries, alreadyMigratedEntries, nullEntries, deletedEntries,
+                        formatElapsedTime(migrationStartedAt));
+            }
+
+            logger.info("Migrated curricular year for {}/{} RegistrationDataByExecutionYear instances.", migratedEntries,
+                    totalEntries);
+            logger.info("Validation: {} migrated + {} already migrated + {} without curricular year + {} deleted = {} total",
+                    migratedEntries, alreadyMigratedEntries, nullEntries, deletedEntries, totalEntries);
+            logger.info("Curricular-year migration completed in {}.", formatElapsedTime(migrationStartedAt));
+            logger.info("---------------------------------------");
+        } catch (final RuntimeException e) {
+            logger.error("Curricular-year migration failed after {}. Remaining records will be retried on a later startup.",
+                    formatElapsedTime(migrationStartedAt), e);
+        }
+    }
+
+    private static String formatElapsedTime(final long startedAt) {
+        final long elapsedSeconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - startedAt);
+        return String.format("%d:%02d", elapsedSeconds / 60, elapsedSeconds % 60);
+    }
+
+    @Atomic(mode = TxMode.SPECULATIVE_READ)
+    private List<String> getRegistrationDataByExecutionYearExtendedInformationExternalIds() {
+        final Set<RegistrationDataByExecutionYearExtendedInformation> entries =
                 Bennu.getInstance().getRegistrationDataByExecutionYearExtendedInformationsSet();
+        final List<String> externalIds = new ArrayList<>(entries.size());
+        for (final RegistrationDataByExecutionYearExtendedInformation entry : entries) {
+            externalIds.add(entry.getExternalId());
+        }
+        return externalIds;
+    }
 
-        int totalEntries = entries.size();
-        final AtomicInteger nullEntries = new AtomicInteger();
-        final AtomicInteger migratedEntries = new AtomicInteger();
-        final AtomicInteger alreadyMigratedEntries = new AtomicInteger();
+    @Atomic(mode = TxMode.WRITE)
+    private int[] migrateCurricularYearBatch(final List<String> entryExternalIds) {
+        int migratedEntries = 0;
+        int alreadyMigratedEntries = 0;
+        int nullEntries = 0;
+        int deletedEntries = 0;
 
-        entries.forEach(info -> {
+        for (final String externalId : entryExternalIds) {
+            final RegistrationDataByExecutionYearExtendedInformation info = FenixFramework.getDomainObject(externalId);
+            if (info == null) {
+                deletedEntries++;
+                continue;
+            }
+
             final RegistrationDataByExecutionYear data = info.getDataByExecutionYear();
             final Integer stored = info.getStoredCurricularYearForMigration();
             if (stored == null) {
-                nullEntries.incrementAndGet();
+                nullEntries++;
             } else if (data.getCurricularYear() == null) {
                 data.setCurricularYear(stored);
-                migratedEntries.incrementAndGet();
+                migratedEntries++;
             } else {
-                alreadyMigratedEntries.incrementAndGet();
+                alreadyMigratedEntries++;
             }
-        });
+        }
 
-        logger.info("Migrated curricular year for {}/{} RegistrationDataByExecutionYear instances.", migratedEntries.get(),
-                totalEntries);
-        logger.info("Validation: {} migrated + {} already migrated + {} without curricular year = {} total",
-                migratedEntries.get(), alreadyMigratedEntries.get(), nullEntries.get(), totalEntries);
-        logger.info("---------------------------------------");
+        return new int[] { migratedEntries, alreadyMigratedEntries, nullEntries, deletedEntries };
     }
 
     @SuppressWarnings("unchecked")
