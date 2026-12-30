@@ -1,3 +1,4 @@
+- Refactor: Replaces deprecated RegistrationDataServices references [#qubIT-Fenix-9864]
 - Refactor: Deletes deprecated RegistrationDataByExecutionYearExtendedInformation entity [#qubIT-Fenix-9854]
 
 5.1.8 (30-12-2026)
