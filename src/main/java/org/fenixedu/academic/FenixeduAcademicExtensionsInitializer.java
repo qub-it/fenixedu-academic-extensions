@@ -69,20 +69,11 @@ public class FenixeduAcademicExtensionsInitializer implements ServletContextList
     private static final Logger logger = LoggerFactory.getLogger(FenixeduAcademicExtensionsInitializer.class);
 
     private static final int CURRICULAR_YEAR_MIGRATION_BATCH_SIZE = 1000;
-    private volatile Thread curricularYearMigrationThread;
-
-    @Override
-    public void contextDestroyed(final ServletContextEvent event) {
-        final Thread migrationThread = curricularYearMigrationThread;
-        if (migrationThread != null) {
-            migrationThread.interrupt();
-        }
-    }
 
     @Override
     public void contextInitialized(final ServletContextEvent event) {
         initialize(event);
-        startCurricularYearMigration();
+        migrateCurricularYearToRegistrationDataByExecutionYear();
     }
 
     @Atomic(mode = TxMode.SPECULATIVE_READ)
@@ -137,18 +128,6 @@ public class FenixeduAcademicExtensionsInitializer implements ServletContextList
         UnavailableForEnrolmentRule.initializeDomainListenersAndExtensions();
 
         MergeExecutionCourses.registerMergeHandler(FenixeduAcademicExtensionsInitializer::mergeExecutionCoursesMarksheets);
-    }
-
-    private synchronized void startCurricularYearMigration() {
-        if (curricularYearMigrationThread != null && curricularYearMigrationThread.isAlive()) {
-            logger.info("Curricular year migration is already running.");
-            return;
-        }
-
-        curricularYearMigrationThread =
-                new Thread(this::migrateCurricularYearToRegistrationDataByExecutionYear, "curricular-year-migration");
-        curricularYearMigrationThread.setDaemon(true);
-        curricularYearMigrationThread.start();
     }
 
     private void setupListenersForStudentSchedule() {
@@ -294,12 +273,6 @@ public class FenixeduAcademicExtensionsInitializer implements ServletContextList
             int deletedEntries = 0;
 
             for (int start = 0; start < totalEntries; start += CURRICULAR_YEAR_MIGRATION_BATCH_SIZE) {
-                if (Thread.currentThread().isInterrupted()) {
-                    logger.warn("Curricular-year migration interrupted after processing {}/{} records in {}.", processedEntries,
-                            totalEntries, formatElapsedTime(migrationStartedAt));
-                    return;
-                }
-
                 final int end = Math.min(start + CURRICULAR_YEAR_MIGRATION_BATCH_SIZE, totalEntries);
                 final int[] batchResult = migrateCurricularYearBatch(entryExternalIds.subList(start, end));
 
@@ -352,7 +325,7 @@ public class FenixeduAcademicExtensionsInitializer implements ServletContextList
 
         for (final String externalId : entryExternalIds) {
             final RegistrationDataByExecutionYearExtendedInformation info = FenixFramework.getDomainObject(externalId);
-            if (info == null) {
+            if (!FenixFramework.isDomainObjectValid(info)) {
                 deletedEntries++;
                 continue;
             }
